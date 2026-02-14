@@ -1,0 +1,45 @@
+services:
+  surrealdb:
+    image: surrealdb/surrealdb:v2
+    container_name: surrealdb
+    # Force run as root to fix Linux bind mount permissions
+    user: root 
+    command: start --user root --pass password --bind 0.0.0.0:8000 rocksdb:/mydata/mydatabase.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./surreal_data:/mydata
+    healthcheck:
+      test: ["CMD", "/surreal", "isready", "--conn", "http://localhost:8000"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    networks:
+      - notebook_network
+
+  open_notebook:
+    image: lfnovo/open_notebook:v1-latest
+    container_name: open_notebook
+    pull_policy: always
+    ports:
+      - "8502:8502"
+      - "5055:5055"
+    environment:
+      - GOOGLE_API_KEY=YOUR_API_KEY
+      - SURREAL_URL=ws://surrealdb:8000/rpc
+      - SURREAL_USER=root
+      - SURREAL_PASSWORD=password
+      - SURREAL_NAMESPACE=open_notebook
+      - SURREAL_DATABASE=open_notebook
+    volumes:
+      - ./notebook_data:/app/data
+    depends_on:
+      surrealdb:
+        condition: service_healthy
+    restart: always
+    networks:
+      - notebook_network
+
+networks:
+  notebook_network:
+    driver: bridge
